@@ -1,20 +1,4 @@
-"""
-inspect_model_input.py - shows what the model ACTUALLY sees for one video.
 
-Usage:
-  python inspect_model_input.py --video dataset/BELAJAR_01.mp4
-  python inspect_model_input.py --video dataset/BELAJAR_01.mp4 \
-        --model pose_landmark_model_XXXX.h5 --dataset_dir dataset
-
-Outputs (prefix = --out, default "inspect_<videoname>"):
-  <prefix>_1_overlay.png    raw frames + MediaPipe skeleton, on the exact frames sampled
-  <prefix>_2_frames64.png   the 64x64 frames that go into VGG16 (fusion / LRCN models)
-  <prefix>_3_skeleton.png   the landmark vectors redrawn as stick figures = the ONLY thing
-                            the landmark model sees (no pixels, no background)
-  <prefix>_4_heatmap.png    the raw [T x 184] matrix fed to the LSTM
-  <prefix>_5_importance.png (only with --model) prediction + which frames mattered
-  + a console report with detection stats and a per-frame table.
-"""
 import argparse
 import os
 import numpy as np
@@ -23,17 +7,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from main import (
-    _read_and_detect, _select_indices, _forward_fill, load_labels,
-    LANDMARK_DIM, POSE_DIM, HAND_DIM, _LEFT_FLAG_POS, _RIGHT_FLAG_POS,
-    SEQUENCE_LENGTH, DATASET_DIR,
-)
 
 # ============================== CONFIG ==============================
 VIDEO_PATH = "dataset/BERANGKAT_01.mp4"   
 MODEL_PATH = None                        
-DATASET_DIR_FOR_CLASSES = DATASET_DIR    
-T = SEQUENCE_LENGTH                      
+DATASET_DIR_FOR_CLASSES = dataset_dir    
+T = sequence_length    
 OUT_PREFIX = None                       
 # ====================================================================
  
@@ -218,18 +197,18 @@ def main():
     video, model_path = VIDEO_PATH, MODEL_PATH
     prefix = OUT_PREFIX or f"inspect_{os.path.splitext(os.path.basename(video))[0]}"
  
-    small, vectors, full, raw = _read_and_detect(video, keep_full_frames=True)
+    small, vectors, full, raw = read_and_detect(video, keep_full_frames=True)
 
     if not small:
         raise SystemExit("Video tidak bisa dibaca.")
     
-    indices = _select_indices(vectors, T)
+    indices = select_indices(vectors, T)
 
     if indices is None:
         raise SystemExit("Pose tubuh tidak terdeteksi sama sekali -> model tidak akan melihat apa pun.")
  
     filled = [vectors[i] is None for i in indices]
-    lm_seq = _forward_fill(vectors, indices)
+    lm_seq = forward_fill(vectors, indices)
     frame_seq = np.stack([small[i] for i in indices]).astype(np.float32)
  
     # ---- console report
@@ -239,7 +218,7 @@ def main():
     lh_n = sum(r.left_hand_landmarks is not None for r in raw)
     rh_n = sum(r.right_hand_landmarks is not None for r in raw)
     active = [i for i, v in enumerate(vectors) if v is not None and
-              (v[_LEFT_FLAG_POS] == 1 or v[_RIGHT_FLAG_POS] == 1)]
+              (v[left_flag_pos] == 1 or v[right_flag_pos] == 1)]
     
     print(f"\nVideo: {video}  ({n} frames)")
     print(f"Pose detected      : {pose_n}/{n} ({100 * pose_n / n:.0f}%)")
@@ -256,9 +235,9 @@ def main():
     print(f"\n{'t':>3} {'frame':>5} {'L':>2} {'R':>2} {'fill':>4} | pose: nose(x,y)  Lwrist(x,y)  Rwrist(x,y)")
 
     for t, (i, v) in enumerate(zip(indices, lm_seq)):
-        p = v[:POSE_DIM].reshape(7, 2)
-        print(f"{t:>3} {i:>5} {'Y' if v[_LEFT_FLAG_POS] else '-':>2} "
-              f"{'Y' if v[_RIGHT_FLAG_POS] else '-':>2} {'*' if filled[t] else '':>4} | "
+        p = v[:pose_dim].reshape(7, 2)
+        print(f"{t:>3} {i:>5} {'Y' if v[left_flag_pos] else '-':>2} "
+              f"{'Y' if v[right_flag_pos] else '-':>2} {'*' if filled[t] else '':>4} | "
               f"({p[0, 0]:+.2f},{p[0, 1]:+.2f})  ({p[5, 0]:+.2f},{p[5, 1]:+.2f})  ({p[6, 0]:+.2f},{p[6, 1]:+.2f})")
 
     # ---- images
