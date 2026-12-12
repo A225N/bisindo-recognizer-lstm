@@ -1,64 +1,59 @@
-import os
+import re
 import shutil
+from pathlib import Path
 
-CLASSES_LIST = [
-    'AKU', 'APA', 'BAGAIMANA', 'BELAJAR', 'BERANGKAT', 'DATANG', 
-    'DIA', 'DIMANA', 'INGAT', 'KAMU', 'KAPAN', 'KITA', 
-    'MAKAN', 'MENGAPA', 'MEREKA', 'SIAPA'
-]
+# Folder sumber tempat file .mp4 berada
+SOURCE_FOLDER = Path("test_f1_eksternal")
 
-SOURCE_DIR = "dataset"
-TARGET_DIR = "dataset_per_kata"
+# Folder tujuan "dataset" (sesuaikan path-nya jika berada di lokasi lain)
+DATASET_FOLDER = Path("dataset")
 
-def reorganize_dataset():
-    if not os.path.exists(TARGET_DIR):
-        os.makedirs(TARGET_DIR)
-        
-    for cls in CLASSES_LIST:
-        os.makedirs(os.path.join(TARGET_DIR, cls), exist_ok=True)
+# Ubah menjadi False jika sudah yakin dan ingin memindahkan file sungguhan
+DRY_RUN = False
 
-    if not os.path.exists(SOURCE_DIR):
-        print(f"Error: Folder '{SOURCE_DIR}' tidak ditemukan!")
+# Mencocokkan file hasil rename: peraga_5_<KATA>_<01-10>.mp4
+RENAMED_PATTERN = re.compile(r"^peraga_5_(.+?)_(0[1-9]|10)\.mp4$", re.IGNORECASE)
+
+
+def organize_dataset(source_dir: Path, dataset_dir: Path, dry_run: bool = True) -> None:
+    if not source_dir.exists() or not source_dir.is_dir():
+        print(f"Folder sumber tidak ditemukan: {source_dir}")
         return
 
-    peraga_folders = [f for f in os.listdir(SOURCE_DIR) if os.path.isdir(os.path.join(SOURCE_DIR, f))]
-    
-    print(f"Ditemukan folder peraga: {peraga_folders}\n")
+    moved = 0
+    skipped = 0
 
-    # 1. Iterasi tiap folder peraga
-    for peraga in peraga_folders:
-        peraga_path = os.path.join(SOURCE_DIR, peraga)
-        files = os.listdir(peraga_path)
+    for file_path in sorted(source_dir.iterdir()):
+        if not file_path.is_file():
+            continue
 
-        # RESET counter ke 1 setiap kali masuk ke folder peraga baru
-        counters = {cls: 1 for cls in CLASSES_LIST}
+        match = RENAMED_PATTERN.match(file_path.name)
+        if not match:
+            continue
 
-        print(f"Memproses folder: {peraga}...")
+        kata_raw, formatted_id = match.groups()
+        # Sesuaikan dengan nama subfolder di dataset (umumnya huruf kapital, misal AKU, APA)
+        kata_folder = kata_raw.upper()
 
-        # Urutkan nama file agar diproses dari urutan terkecil (01, 02, dst.)
-        for file_name in sorted(files):
-            if not file_name.endswith(".mp4"):
-                continue
+        target_dir = dataset_dir / kata_folder
+        target_path = target_dir / file_path.name
 
-            extracted_label = file_name.split("_")[0].upper()
+        if target_path.exists():
+            print(f"Lewati (sudah ada di tujuan): {file_path.name} -> {target_path}")
+            skipped += 1
+            continue
 
-            if extracted_label in CLASSES_LIST:
-                # Sekarang nomor urut akan reset kembali ke 01 untuk setiap peraga
-                new_filename = f"{peraga}_{extracted_label}_{counters[extracted_label]:02d}.mp4"
-                
-                src_path = os.path.join(peraga_path, file_name)
-                dst_path = os.path.join(TARGET_DIR, extracted_label, new_filename)
+        moved += 1
+        if dry_run:
+            print(f"[SIMULASI] {file_path.name}  -->  {target_path}")
+        else:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(file_path), str(target_path))
+            print(f"[DIPINDAH] {file_path.name}  -->  {target_path}")
 
-                shutil.copy(src_path, dst_path)
-                5
-                # Increment counter khusus untuk peraga ini
-                counters[extracted_label] += 1
-            else:
-                print(f"  [Peringatan] File '{file_name}' memiliki label '{extracted_label}' yang tidak terdaftar.")
+    print("-" * 60)
+    print(f"Total diproses: {moved} | Dilewati: {skipped} | Mode simulasi: {dry_run}")
 
-    print("\n================================================================")
-    print("Reorganisasi dataset selesai!")
-    print("================================================================")
 
 if __name__ == "__main__":
-    reorganize_dataset()
+    organize_dataset(SOURCE_FOLDER, DATASET_FOLDER, dry_run=DRY_RUN)

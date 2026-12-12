@@ -5,10 +5,10 @@ import time
 import cv2
 
 camera_index = 0
-model_path = "model_09_10_2026(13-26-44).h5"
-dataset_dir = "dataset"
+model_path = "models/4_peraga/oke_peraga_1_2_3_prominence_head_96.h5"
+dataset_dir = "dataset_per_kata"
 
-countdown = 3.0
+countdown = 0.0
 capture_window = 2.0
 T = sequence_length
 
@@ -33,7 +33,7 @@ def reload_model():
         return load_model(model_path, compile=False, custom_objects=custom)
     except Exception:
         # Keras 3 menolak layer Lambda kecuali safe_mode dimatikan.
-        return load_model(model_path, compile=False, custom_objects=custom, safe_mode=False)
+        return load_model(model_path, compile=False, custom_objects=custom)
 
     # return load_model(model_path, compile = False, custom_objects = custom, safe_mode = False)
 
@@ -161,7 +161,7 @@ if __name__ == "__main__":
             if key == ord('q'):
                 break
 
-            if key == ord(' ') and state == state_idle:
+            if True and state == state_idle:
                 state, state_start = state_countdown, now
     finally:
         holistic.close()
